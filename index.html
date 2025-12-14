@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subdomain Creator (Root Structure)</title>
+    <style>
+        :root { --primary-color: #2c3e50; --accent-color: #3498db; --success-color: #27ae60; --error-color: #e74c3c; --bg-color: #ecf0f1; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .container { background-color: #ffffff; padding: 40px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15); max-width: 500px; width: 100%; }
+        h1 { color: var(--primary-color); text-align: center; margin-bottom: 5px; font-size: 2.2em; font-weight: 700; }
+        p.desc { text-align: center; color: #7f8c8d; margin-bottom: 30px; border-bottom: 1px solid #ecf0f1; padding-bottom: 15px; font-size: 0.95em; }
+        .form-group { margin-bottom: 25px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--primary-color); font-size: 0.95em; }
+        input[type="text"], select { width: 100%; padding: 14px 15px; border: 1px solid #bdc3c7; border-radius: 10px; box-sizing: border-box; font-size: 16px; background-color: #f9f9f9; transition: border-color 0.3s, box-shadow 0.3s; }
+        input[type="text"]:focus, select:focus { border-color: var(--accent-color); box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2); outline: none; }
+        button { width: 100%; padding: 15px; background-color: var(--accent-color); color: white; border: none; border-radius: 10px; cursor: pointer; font-size: 1.1em; font-weight: bold; letter-spacing: 0.5px; transition: background-color 0.3s, opacity 0.3s; }
+        button:hover:not(:disabled) { background-color: #2980b9; }
+        button:disabled { background-color: #95a5a6; cursor: not-allowed; opacity: 0.8; }
+        .result-box { margin-top: 30px; padding: 25px; border-radius: 10px; font-size: 1em; line-height: 1.6; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05); }
+        .success { border: 1px solid var(--success-color); background-color: #e8f8f5; color: var(--success-color); }
+        .error { border: 1px solid var(--error-color); background-color: #fdedec; color: var(--error-color); }
+        .result-box h3 { margin-top: 0; margin-bottom: 15px; font-size: 1.2em; display: flex; align-items: center; }
+        .success h3::before { content: '✓ '; margin-right: 10px; font-size: 1.2em; }
+        .error h3::before { content: '✕ '; margin-right: 10px; font-size: 1.2em; }
+        .result-box strong { color: var(--primary-color); font-weight: 700; }
+        .result-box code { display: block; margin-top: 5px; padding: 8px 10px; background-color: rgba(52, 152, 219, 0.1); border-left: 3px solid var(--accent-color); border-radius: 4px; font-family: Consolas, monospace; font-weight: normal; color: var(--primary-color); word-break: break-all; }
+        .hidden { display: none; }
+        .warning-text { margin-top: 30px; font-size: 0.75em; color: #8e44ad; text-align: center; padding: 15px; border: 1px dashed #9b59b6; background-color: #f7f3f9; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Cloudflare Subdomain Creator</h1>
+        <p class="desc">Endpoint di-rewrite dari <code>/api/subdomain</code> ke <code>subdomain-api.js</code>.</p>
+
+        <form id="subdomainForm">
+            <div class="form-group">
+                <label for="hostInput">Nama Host (Contoh: <code>vpnku</code>)</label>
+                <input type="text" id="hostInput" required placeholder="Masukkan nama host (misal: vpnku)">
+            </div>
+
+            <div class="form-group">
+                <label for="ipInput">IP VPS (Contoh: <code>103.1.2.3</code>)</label>
+                <input type="text" id="ipInput" pattern="^(\d{1,3}\.){3}\d{1,3}$" required placeholder="Masukkan IP VPS Anda">
+            </div>
+            
+            <div class="form-group">
+                <label for="domainSelect">Pilih Domain Induk</label>
+                <select id="domainSelect" required>
+                    <option value="" disabled selected>-- Pilih Domain Induk --</option>
+                    </select>
+            </div>
+
+            <button type="submit" id="submitButton">Buat Subdomain</button>
+        </form>
+
+        <div id="result" class="result-box hidden">
+            </div>
+        
+        <p class="warning-text">
+            ⚠️ **STATUS KEAMANAN:** Token API Cloudflare Anda aman, tersimpan sebagai Environment Variables di Vercel.
+        </p>
+    </div>
+
+    <script>
+        const DISPLAY_DOMAINS = ["naell.cloud"]; 
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('subdomainForm');
+            const hostInput = document.getElementById('hostInput');
+            const ipInput = document.getElementById('ipInput');
+            const domainSelect = document.getElementById('domainSelect');
+            const resultDiv = document.getElementById('result');
+            const submitButton = document.getElementById('submitButton');
+
+            function populateDomains() {
+                DISPLAY_DOMAINS.forEach(domain => {
+                    const option = document.createElement('option');
+                    option.value = domain;
+                    option.textContent = domain;
+                    domainSelect.appendChild(option);
+                });
+            }
+            
+            populateDomains();
+
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                resultDiv.classList.add('hidden');
+                resultDiv.classList.remove('success', 'error');
+                resultDiv.innerHTML = '';
+                submitButton.disabled = true;
+                submitButton.textContent = '⏳ Memproses... Harap Tunggu';
+
+                const host = hostInput.value.trim();
+                const ip = ipInput.value.trim();
+                const tldnya = domainSelect.value;
+                
+                if (!host || !ip || !tldnya) {
+                    displayResult(false, "Semua field harus diisi.");
+                    submitButton.disabled = false;
+                    submitButton.textContent = 'Buat Subdomain';
+                    return;
+                }
+
+                try {
+                    // PANGGILAN API KE /api/subdomain (akan di-rewrite Vercel ke subdomain-api.js)
+                    const response = await fetch('/api/subdomain', { 
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ host, ip, tldnya })
+                    });
+
+                    const result = await response.json();
+                    
+                    if (response.ok && result.success) { 
+                        const successMsg = `
+                            <h3>Sukses Membuat Subdomain!</h3>
+                            <p><strong>Nama Subdomain:</strong> <code>${result.name}</code></p>
+                            <p><strong>IP Tujuan (A Record):</strong> <code>${result.ip}</code></p>
+                        `;
+                        displayResult(true, successMsg);
+                    } else {
+                        const errorText = result.error || "Kesalahan tidak diketahui dari server.";
+                        displayResult(false, `<h3>Gagal Membuat Subdomain!</h3><p><strong>Pesan Error:</strong> ${errorText}</p>`);
+                    }
+
+                } catch (e) {
+                    console.error("Kesalahan jaringan/frontend:", e);
+                    displayResult(false, `<h3>Kesalahan Koneksi Jaringan</h3><p>Pastikan Serverless Function Anda berjalan. ${e.message}</p>`);
+                }
+                
+                submitButton.disabled = false;
+                submitButton.textContent = 'Buat Subdomain';
+            });
+
+            function displayResult(isSuccess, message) {
+                resultDiv.innerHTML = message;
+                resultDiv.classList.remove('hidden');
+                if (isSuccess) {
+                    resultDiv.classList.add('success');
+                    resultDiv.classList.remove('error');
+                } else {
+                    resultDiv.classList.add('error');
+                    resultDiv.classList.remove('success');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

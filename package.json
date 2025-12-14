@@ -1,0 +1,9 @@
+{
+  "name": "cloudflare-vercel-root-creator",
+  "version": "1.0.0",
+  "description": "Cloudflare Subdomain Creator using Vercel Serverless Function (Root Structure).",
+  "main": "subdomain-api.js",
+  "dependencies": {
+    "axios": "^1.6.0"
+  }
+}

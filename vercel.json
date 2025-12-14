@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/subdomain",
+      "destination": "/subdomain-api.js"
+    }
+  ]
+}
